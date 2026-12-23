@@ -6,8 +6,8 @@ on:
   pull_request:
   workflow_dispatch:
   schedule:
-    # Mondays 08:00 UTC — surface upstream FreeCAD refactors that break the patcher.
-    # 08:00 UTC == 10:00 Europe/Berlin in CEST (Apr–Oct), 09:00 in CET (Nov–Mar).
+    # Mondays 08:00 UTC, to surface upstream FreeCAD refactors that break the patcher.
+    # 08:00 UTC == 10:00 Europe/Berlin in CEST (Apr to Oct), 09:00 in CET (Nov to Mar).
     - cron: '0 8 * * 1'
 
 jobs:
@@ -191,9 +191,9 @@ jobs:
   # install.sh detects the absence of systemd PID 1 itself and skips
   # service/udev management cleanly, so only the AUR helper is stubbed
   # (Arch needs spacenavd from the AUR, which would require a full makepkg
-  # build chain). Everything else — distro detection, package installation
+  # build chain). Everything else (distro detection, package installation
   # from official repos, the C build, the PySide6 pip-venv fallback on
-  # Debian 12 / Ubuntu 24.04 — runs for real.
+  # Debian 12 / Ubuntu 24.04) runs for real.
 
   installer-smoke:
     name: installer / ${{ matrix.name }}
@@ -246,7 +246,7 @@ jobs:
         if: matrix.name == 'arch'
         run: |
           # spacenavd lives in the AUR; for the smoke test we stub yay so
-          # install.sh's AUR branch returns success — package installation
+          # install.sh's AUR branch returns success, package installation
           # is verified separately in the build job.
           cat > /usr/local/bin/yay <<'STUB'
           #!/bin/sh
@@ -353,7 +353,7 @@ jobs:
   # ─── Python unit tests ─────────────────────────────────────────────
   # The pytest suite covers FreeCADConfig (XML round-trip), BlenderConfig
   # (JSON round-trip + corruption recovery) and the WM-class profile
-  # matcher. None of it touches PySide6 — find_matching_profile lives in
+  # matcher. None of it touches PySide6: find_matching_profile lives in
   # its own module precisely so tests don't need a Qt install.
 
   python-tests:
