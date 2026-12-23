@@ -306,6 +306,50 @@ jobs:
             }
           '
 
+      # A local change shows that the backup keeps the user's version. "yes"
+      # answers every prompt, so config, venv and package are removed as well.
+      - name: Run uninstaller
+        run: |
+          echo '# local change' >> /etc/spnavrc
+          cp /etc/spnavrc /tmp/spnavrc.expected
+          su tester -c '
+            cd "${{ github.workspace }}"
+            yes | bash ./uninstall.sh > /tmp/uninstall.log 2>&1
+          ' || { cat /tmp/uninstall.log; echo "uninstall.sh failed"; exit 1; }
+          cat /tmp/uninstall.log
+
+      - name: Verify files were removed
+        run: |
+          su tester -c '
+            for p in \
+              ~/.local/bin/spacemouse-desktop ~/.local/bin/spacemouse-test \
+              ~/.local/bin/spnav_example ~/.local/bin/spacemouse-config.py \
+              ~/.local/share/spacemouse ~/.local/share/spacemouse-venv \
+              ~/.config/spacemouse \
+              ~/.config/systemd/user/spacemouse-desktop.service \
+              ~/.config/systemd/user/spacemouse-config.service \
+              /etc/udev/rules.d/99-spacemouse.rules /etc/udev/rules.d/99-uinput.rules \
+              /etc/spnavrc; do
+              test ! -e "$p" || { echo "NOT REMOVED $p"; exit 1; }
+            done
+          '
+
+      - name: Verify the spnavrc backup
+        run: |
+          for f in /etc/spnavrc.backup.*; do
+            [ -f "$f" ] || continue
+            [ "$(cat "$f")" = "$(cat /tmp/spnavrc.expected)" ] && exit 0
+          done
+          echo "MISSING backup with the local change"
+          exit 1
+
+      # Arch only has a stubbed spacenavd package, see above.
+      - name: Verify spacenavd was removed
+        if: matrix.name != 'arch'
+        run: |
+          ! command -v spacenavd || { echo "spacenavd is still installed"; exit 1; }
+          grep -q 'spacenavd removed' /tmp/uninstall.log || { echo "MISSING success message"; exit 1; }
+
   # ─── Python unit tests ─────────────────────────────────────────────
   # The pytest suite covers FreeCADConfig (XML round-trip), BlenderConfig
   # (JSON round-trip + corruption recovery) and the WM-class profile
