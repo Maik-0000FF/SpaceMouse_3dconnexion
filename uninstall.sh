@@ -17,30 +17,68 @@ info() { echo -e "[INFO] $*"; }
 ok() { echo -e "${GREEN}[OK]${NC}   $*"; }
 warn() { echo -e "${YELLOW}[WARN]${NC} $*"; }
 
+# ask <question>: true only for y or Y. No input (e.g. < /dev/null) counts as no.
+ask() {
+    local ans=""
+    read -rp "$1 [y/N] " ans || echo
+    [[ "$ans" == [yY] ]]
+}
+
+# stop_service <label> <unit> [--user]
+#   systemd not running          info, skipped
+#   no unit file, not running    info, nothing to do
+#   no unit file, still running  stopped (e.g. package removed by hand before)
+#   stopped and disabled         ok
+#   systemctl fails, any reason  warning, its error stays visible
+stop_service() {
+    local label="$1" unit="$2" query=(systemctl) change=(sudo systemctl) failed=false
+    if [[ "${3:-}" == --user ]]; then
+        query+=(--user)
+        change=(systemctl --user)
+    fi
+    if ! $HAVE_SYSTEMD; then
+        info "systemd is not running, skipped stopping $label"
+        return
+    fi
+    if [[ "$("${query[@]}" show -p LoadState --value "$unit" 2>/dev/null)" == not-found ]]; then
+        if ! "${query[@]}" is-active --quiet "$unit"; then
+            info "$unit does not exist, nothing to stop"
+        elif "${change[@]}" stop "$unit"; then
+            ok "$label stopped"
+        else
+            warn "Could not stop $label"
+        fi
+        return
+    fi
+    "${change[@]}" stop "$unit" || failed=true
+    "${change[@]}" disable "$unit" || failed=true
+    if $failed; then
+        warn "Could not stop and disable $label"
+    else
+        ok "$label stopped and disabled"
+    fi
+}
+
 echo -e "${BOLD}SpaceMouse Uninstaller${NC}\n"
 
 # ── Stop and disable desktop daemon ─────────────────────────────
 
 info "Stopping spacemouse-desktop..."
-systemctl --user stop spacemouse-desktop.service 2>/dev/null || true
-systemctl --user disable spacemouse-desktop.service 2>/dev/null || true
+stop_service "Desktop daemon" spacemouse-desktop.service --user
 rm -f "$HOME/.config/systemd/user/spacemouse-desktop.service"
-ok "Desktop daemon stopped and disabled"
 
 info "Stopping spacemouse-config GUI..."
-systemctl --user stop spacemouse-config.service 2>/dev/null || true
-systemctl --user disable spacemouse-config.service 2>/dev/null || true
+stop_service "Config GUI" spacemouse-config.service --user
 rm -f "$HOME/.config/systemd/user/spacemouse-config.service"
-ok "Config GUI stopped and disabled"
 
-systemctl --user daemon-reload 2>/dev/null || true
+if $HAVE_SYSTEMD; then
+    systemctl --user daemon-reload || warn "Could not reload the systemd user services"
+fi
 
 # ── Stop spacenavd ──────────────────────────────────────────────
 
 info "Stopping spacenavd..."
-sudo systemctl stop spacenavd.service 2>/dev/null || true
-sudo systemctl disable spacenavd.service 2>/dev/null || true
-ok "spacenavd stopped and disabled"
+stop_service spacenavd spacenavd.service
 
 # ── Remove configuration ────────────────────────────────────────
 
@@ -106,16 +144,14 @@ if [[ -d "$EXT_DIR" ]]; then
     ok "GNOME focus bridge extension removed"
 fi
 
-read -rp "Remove config directory ~/.config/spacemouse/? [y/N] " ans
-if [[ "$ans" == [yY] ]]; then
+if ask "Remove config directory ~/.config/spacemouse/?"; then
     rm -rf "$HOME/.config/spacemouse"
     ok "Config directory removed"
 fi
 
 # Remove pip venv created on Debian 12 / Ubuntu 24.04 (PySide6 fallback)
 if [[ -d "$HOME/.local/share/spacemouse-venv" ]]; then
-    read -rp "Remove PySide6 venv at ~/.local/share/spacemouse-venv? [y/N] " ans
-    if [[ "$ans" == [yY] ]]; then
+    if ask "Remove PySide6 venv at ~/.local/share/spacemouse-venv?"; then
         rm -rf "$HOME/.local/share/spacemouse-venv"
         ok "PySide6 venv removed"
     fi
@@ -123,8 +159,7 @@ fi
 
 # ── Optionally remove packages ──────────────────────────────────
 
-read -rp "Remove spacenavd package? [y/N] " ans
-if [[ "$ans" == [yY] ]]; then
+if ask "Remove spacenavd package?"; then
     DISTRO_FAMILY="$(distro_family)"
     # State afterwards           Message
     # unsupported distribution   warning, nothing done

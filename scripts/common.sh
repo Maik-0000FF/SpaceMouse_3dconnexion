@@ -5,8 +5,18 @@
 SPNAVRC="/etc/spnavrc"
 SPNAVRC_BACKUP="$SPNAVRC.backup"
 
-# Name for a new backup, e.g. /etc/spnavrc.backup.20260101120000
-spnavrc_backup_name() { echo "$SPNAVRC_BACKUP.$(date +%Y%m%d%H%M%S)"; }
+# Unused name for a new backup, e.g. /etc/spnavrc.backup.20260101120000, with
+# .1, .2, ... appended if that second already has one.
+spnavrc_backup_name() {
+    local base name n=0
+    base="$SPNAVRC_BACKUP.$(date +%Y%m%d%H%M%S)"
+    name="$base"
+    while [[ -e "$name" || -L "$name" ]]; do
+        n=$((n + 1))
+        name="$base.$n"
+    done
+    echo "$name"
+}
 
 # Print arch, fedora, debian or opensuse, or nothing if unsupported. ID_LIKE
 # covers derivatives (Manjaro is arch, Linux Mint is debian, etc.).
@@ -35,3 +45,8 @@ pkg_installed() {
         *) return 1 ;;
     esac
 }
+
+# /run/systemd/system exists only when systemd is PID 1, so not in containers
+# or with other init systems. Service and udev management is skipped without it.
+# shellcheck disable=SC2034  # used by the scripts that source this file
+if [[ -d /run/systemd/system ]]; then HAVE_SYSTEMD=true; else HAVE_SYSTEMD=false; fi

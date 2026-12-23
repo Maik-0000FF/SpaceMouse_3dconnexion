@@ -306,12 +306,22 @@ jobs:
             }
           '
 
-      # A local change shows that the backup keeps the user's version. "yes"
-      # answers every prompt, so config, venv and package are removed as well.
-      - name: Run uninstaller
+      # Without input every prompt counts as "no", so config and package stay (the
+      # package is only stubbed on Arch).
+      - name: Run uninstaller without input
         run: |
           echo '# local change' >> /etc/spnavrc
           cp /etc/spnavrc /tmp/spnavrc.expected
+          su tester -c '
+            cd "${{ github.workspace }}"
+            bash ./uninstall.sh < /dev/null || { echo "uninstall.sh failed"; exit 1; }
+            test -f ~/.config/spacemouse/config.json || { echo "config.json was removed"; exit 1; }
+          '
+          [ "${{ matrix.name }}" = arch ] || command -v spacenavd || { echo "spacenavd was removed"; exit 1; }
+
+      # "yes" answers every prompt, so config, venv and package are removed too.
+      - name: Run uninstaller
+        run: |
           su tester -c '
             cd "${{ github.workspace }}"
             yes | bash ./uninstall.sh > /tmp/uninstall.log 2>&1
