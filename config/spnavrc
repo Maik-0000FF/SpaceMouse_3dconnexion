@@ -36,5 +36,5 @@ led = 2
 # not hold the device exclusively. With grab=0 both can read events.
 grab = 0
 
-# Repeat interval in ms (0=disabled)
-repeat-interval = 0
+# Repeat interval in ms (-1=disabled, 0=repeat without pause)
+repeat-interval = -1
