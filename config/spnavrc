@@ -1,7 +1,7 @@
 # spnavrc - spacenavd configuration
 # Optimized for 3Dconnexion SpaceNavigator / SpaceMouse Compact
 
-# Global sensitivity (default: 1.0, range: 0.1 - 10.0)
+# Global sensitivity (default: 1.0)
 sensitivity = 0.7
 
 # Per-axis sensitivity (translation)
@@ -20,8 +20,8 @@ dead-zone = 10
 # Axis inversion. spacenavd takes a single string per group naming the
 # axes to invert (any combination of x, y, z). Default is no inversion.
 # Uncomment and adjust if your hardware orientation needs flipping.
-# The older per-axis 'invert-rot-x = 0/1' syntax is not
-# recognized by spacenavd 1.3.1 and silently ignored.
+# The older per-axis 'invert-rot-x = 0/1' syntax is not recognized by
+# spacenavd 1.3.1 and is ignored with a log warning.
 #invert-rot = yz
 #invert-trans = yz
 
