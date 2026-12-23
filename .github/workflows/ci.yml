@@ -246,7 +246,7 @@ jobs:
         if: matrix.name == 'arch'
         run: |
           # spacenavd lives in the AUR; for the smoke test we stub yay so
-          # install.sh's AUR branch returns success, package installation
+          # install.sh's AUR branch returns success. Package installation
           # is verified separately in the build job.
           cat > /usr/local/bin/yay <<'STUB'
           #!/bin/sh
