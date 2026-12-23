@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# SpaceMouse Linux Control — installer
+# SpaceMouse Linux Control: installer
 # Supports Arch (+ derivatives), Fedora, Debian/Ubuntu, openSUSE
 # Installs the upstream driver stack (spacenavd), configures udev, builds
 # this project's control daemon + GUI, sets up systemd user services.
@@ -8,6 +8,9 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=scripts/common.sh
+. "$SCRIPT_DIR/scripts/common.sh"
+
 RED='\033[0;31m'
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
@@ -31,32 +34,24 @@ if [[ $EUID -eq 0 ]]; then
 fi
 
 if [[ ! -r /etc/os-release ]]; then
-    fail "Cannot read /etc/os-release — unsupported system."
+    fail "Cannot read /etc/os-release, unsupported system."
     exit 1
 fi
 
 # shellcheck disable=SC1091
 . /etc/os-release
 
-# Resolve distribution family. Check ID first, then ID_LIKE for derivatives
-# (Manjaro/EndeavourOS → arch, Linux Mint/Pop_OS → debian, etc.).
-DISTRO_FAMILY=""
-case " $ID ${ID_LIKE:-} " in
-    *" arch "*) DISTRO_FAMILY="arch" ;;
-    *" fedora "* | *" rhel "* | *" centos "*) DISTRO_FAMILY="fedora" ;;
-    *" debian "* | *" ubuntu "*) DISTRO_FAMILY="debian" ;;
-    *" opensuse "* | *" opensuse-tumbleweed "* | *" opensuse-leap "* | *" suse "* | *" sles "*) DISTRO_FAMILY="opensuse" ;;
-esac
+DISTRO_FAMILY="$(distro_family)"
 
 if [[ -z "$DISTRO_FAMILY" ]]; then
     fail "Unsupported distribution: $ID (ID_LIKE=${ID_LIKE:-})"
-    fail "Supported: Arch, Fedora, Debian/Ubuntu, openSUSE — and their derivatives."
+    fail "Supported: Arch, Fedora, Debian/Ubuntu, openSUSE and their derivatives."
     exit 1
 fi
 
 ok "Distribution: $PRETTY_NAME (family: $DISTRO_FAMILY)"
 
-# Desktop-environment detection — the daemon and 3D-app integration
+# Desktop-environment detection: the daemon and 3D-app integration
 # work on any desktop. Window detection and desktop switching have
 # native backends per DE; KDE Plasma gets the richest support, GNOME,
 # XFCE, Sway and Hyprland have working backends, others fall back to
@@ -67,7 +62,7 @@ if [[ "${XDG_CURRENT_DESKTOP:-}" != *"KDE"* ]]; then
     info "Auto profile switching uses the per-DE backend; see README for the feature matrix."
 fi
 
-# /run/systemd/system exists only when systemd is PID 1 — service and udev
+# /run/systemd/system exists only when systemd is PID 1. Service and udev
 # management is skipped on hosts that aren't running systemd (containers,
 # custom inits) so install.sh can complete without spurious failures.
 HAVE_SYSTEMD=false
@@ -77,15 +72,7 @@ fi
 
 # ── Distro-specific package definitions ───────────────────────────
 
-# Helpers route through DISTRO_FAMILY so the rest of the script is generic.
-pkg_installed() {
-    case "$DISTRO_FAMILY" in
-        arch) pacman -Q "$1" &>/dev/null ;;
-        fedora | opensuse) rpm -q "$1" &>/dev/null ;;
-        debian) dpkg -s "$1" &>/dev/null ;;
-    esac
-}
-
+# Routes through DISTRO_FAMILY so the rest of the script is generic.
 pkg_install() {
     case "$DISTRO_FAMILY" in
         arch) sudo pacman -S --needed --noconfirm "$@" ;;
@@ -132,9 +119,9 @@ case "$DISTRO_FAMILY" in
         sudo apt-get update
 
         # PySide6 availability:
-        #   Debian 12 (bookworm)        — not in apt (added in Debian 13)
-        #   Ubuntu 24.04 LTS (noble)    — not in apt (added in 24.10)
-        #   Newer releases              — apt package: python3-pyside6.qtwidgets
+        #   Debian 12 (bookworm):       not in apt (added in Debian 13)
+        #   Ubuntu 24.04 LTS (noble):   not in apt (added in 24.10)
+        #   Newer releases:             in apt as python3-pyside6.qtwidgets
         if apt-cache show python3-pyside6.qtwidgets &>/dev/null; then
             OFFICIAL_PKGS+=(python3-pyside6.qtwidgets)
         else
@@ -202,18 +189,18 @@ if $HAVE_SYSTEMD && command -v udevadm &>/dev/null; then
     sudo udevadm trigger
     ok "udev rules installed and reloaded"
 else
-    warn "udev not active — rules placed but not reloaded (will take effect on next boot)"
+    warn "udev not active, rules placed but not reloaded (will take effect on next boot)"
 fi
 
 # ── spacenavd configuration ───────────────────────────────────────
 
 step "Configuring spacenavd"
 
-if [[ -f /etc/spnavrc ]]; then
-    sudo cp /etc/spnavrc "/etc/spnavrc.backup.$(date +%Y%m%d%H%M%S)"
-    warn "Existing /etc/spnavrc backed up"
+if [[ -f "$SPNAVRC" ]]; then
+    sudo cp "$SPNAVRC" "$(spnavrc_backup_name)"
+    warn "Existing $SPNAVRC backed up"
 fi
-sudo cp "$SCRIPT_DIR/config/spnavrc" /etc/spnavrc
+sudo cp "$SCRIPT_DIR/config/spnavrc" "$SPNAVRC"
 ok "spnavrc installed"
 
 # ── Start spacenavd ───────────────────────────────────────────────
@@ -231,7 +218,7 @@ if $HAVE_SYSTEMD; then
         warn "spacenavd failed to start (device may not be connected)"
     fi
 else
-    warn "systemd not running as PID 1 — skipping spacenavd service enable"
+    warn "systemd not running as PID 1, skipping spacenavd service enable"
 fi
 
 # ── Build C programs ──────────────────────────────────────────────
@@ -253,7 +240,7 @@ install -m755 "$SCRIPT_DIR/src/spacemouse-test" "$HOME/.local/bin/spacemouse-tes
 install -m755 "$SCRIPT_DIR/src/spnav_example" "$HOME/.local/bin/spnav_example"
 install -m755 "$SCRIPT_DIR/gui/spacemouse-config.py" "$HOME/.local/bin/spacemouse-config.py"
 
-# GUI package — the launcher imports `spacemouse_config` from here at runtime.
+# GUI package: the launcher imports `spacemouse_config` from here at runtime.
 # blender_spacemouse_sync.py also lives next to the package because
 # backends.BlenderConfig.install_startup_script() copies it to Blender's
 # startup dir using a path relative to the package.
@@ -311,7 +298,7 @@ if $HAVE_SYSTEMD; then
     systemctl --user enable spacemouse-desktop.service
     systemctl --user enable spacemouse-config.service
 else
-    warn "systemd not running as PID 1 — service files placed but not enabled"
+    warn "systemd not running as PID 1, service files placed but not enabled"
 fi
 
 # Start the daemon if systemd is running. /dev/uinput must also be writable;
@@ -358,18 +345,18 @@ step "Running diagnostics"
 # ── GNOME setup ─────────────────────────────────────────────────
 #
 # GNOME needs two pieces to reach feature parity with KDE:
-#   * AppIndicator — without it, QSystemTrayIcon apps are invisible
+#   * AppIndicator: without it, QSystemTrayIcon apps are invisible
 #     because GNOME ships no StatusNotifierWatcher. Installed from
 #     distro packages; user has to log out and back in once for it
 #     to load.
-#   * SpaceMouse Focus Bridge (Wayland only) — bundled with this
+#   * SpaceMouse Focus Bridge (Wayland only): bundled with this
 #     project under gnome-extension/. Publishes the focused window's
 #     wm_class on D-Bus so the GUI can auto-switch profiles when
 #     Blender or FreeCAD gains focus. GNOME-X11 doesn't need it
 #     (xprop works there).
 
 if [[ "${XDG_CURRENT_DESKTOP:-}" == *"GNOME"* ]]; then
-    warn "GNOME detected — system tray icons are not visible by default."
+    warn "GNOME detected: system tray icons are not visible by default."
     case "$DISTRO_FAMILY" in
         fedora) info "Install:  sudo dnf install gnome-shell-extension-appindicator" ;;
         debian) info "Install:  sudo apt install gnome-shell-extension-appindicator3" ;;
@@ -387,7 +374,7 @@ if [[ "${XDG_CURRENT_DESKTOP:-}" == *"GNOME"* ]]; then
         EXT_DEST="$HOME/.local/share/gnome-shell/extensions/$EXT_UUID"
 
         if [[ ! -d "$EXT_SRC" ]]; then
-            warn "Bundled extension not found at $EXT_SRC — skipping (auto profile switch will be unavailable)."
+            warn "Bundled extension not found at $EXT_SRC, skipping (auto profile switch will be unavailable)."
         else
             mkdir -p "$(dirname "$EXT_DEST")"
             rm -rf "$EXT_DEST"
@@ -421,7 +408,7 @@ if [[ "${XDG_CURRENT_DESKTOP:-}" == *"GNOME"* ]]; then
                     ok "Extension already in enabled-extensions list"
                 fi
             else
-                warn "Neither gnome-extensions nor gsettings available — enable manually."
+                warn "Neither gnome-extensions nor gsettings available, enable manually."
             fi
 
             # GNOME-Wayland cannot live-reload extensions for security
@@ -456,7 +443,7 @@ echo "    spacemouse-test --led      LED test"
 echo ""
 echo "  Configuration:"
 echo "    ~/.config/spacemouse/config.json  (desktop daemon)"
-echo "    /etc/spnavrc                      (spacenavd)"
+echo "    $SPNAVRC                      (spacenavd)"
 echo ""
 echo "  Services:"
 echo "    sudo systemctl status spacenavd          (driver daemon)"

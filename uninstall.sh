@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# SpaceMouse Linux Control — uninstaller
+# SpaceMouse Linux Control: uninstaller
 #
 set -euo pipefail
 
@@ -8,6 +8,10 @@ GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 BOLD='\033[1m'
 NC='\033[0m'
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=scripts/common.sh
+. "$SCRIPT_DIR/scripts/common.sh"
 
 info() { echo -e "[INFO] $*"; }
 ok() { echo -e "${GREEN}[OK]${NC}   $*"; }
@@ -46,9 +50,14 @@ sudo rm -f /etc/udev/rules.d/99-uinput.rules
 sudo udevadm control --reload-rules 2>/dev/null || true
 ok "udev rules removed"
 
-if [[ -f /etc/spnavrc ]]; then
-    sudo rm -f /etc/spnavrc
-    ok "spnavrc removed"
+# Moved, not deleted: it may contain changes made after the installation.
+if [[ -f "$SPNAVRC" ]]; then
+    backup="$(spnavrc_backup_name)"
+    if sudo mv "$SPNAVRC" "$backup"; then
+        ok "spnavrc removed, backup: $backup"
+    else
+        warn "Could not back up $SPNAVRC, left in place"
+    fi
 fi
 
 # ── Remove user files ───────────────────────────────────────────
@@ -63,7 +72,7 @@ rm -f "$HOME/.local/share/spacemouse/blender_spacemouse_sync.py"
 rmdir "$HOME/.local/share/spacemouse" 2>/dev/null || true
 # Legacy package directory from older install layouts.
 rm -rf "$HOME/.local/bin/spacemouse_config"
-# Blender startup script — the GUI's "Install startup script" button copies
+# Blender startup script: the GUI's "Install startup script" button copies
 # blender_spacemouse_sync.py here, possibly across multiple Blender versions.
 for d in "$HOME"/.config/blender/*/scripts/startup; do
     [[ -d "$d" ]] || continue
@@ -116,32 +125,36 @@ fi
 
 read -rp "Remove spacenavd package? [y/N] " ans
 if [[ "$ans" == [yY] ]]; then
-    if [[ -r /etc/os-release ]]; then
-        # shellcheck disable=SC1091
-        . /etc/os-release
+    DISTRO_FAMILY="$(distro_family)"
+    # State afterwards           Message
+    # unsupported distribution   warning, nothing done
+    # was not installed          info, nothing done
+    # package gone               removed
+    # still there, any reason    warning
+    if [[ -z "$DISTRO_FAMILY" ]]; then
+        warn "Unsupported distribution, remove spacenavd by hand"
+    elif ! pkg_installed spacenavd; then
+        info "spacenavd is not installed as a package"
+    else
+        case "$DISTRO_FAMILY" in
+            arch) sudo pacman -R --noconfirm spacenavd || true ;;
+            fedora) sudo dnf remove -y spacenavd || true ;;
+            debian) sudo apt-get remove -y spacenavd || true ;;
+            opensuse) sudo zypper --non-interactive remove spacenavd || true ;;
+        esac
+        if pkg_installed spacenavd; then
+            warn "Could not remove spacenavd"
+        else
+            ok "spacenavd removed"
+        fi
     fi
-    case " ${ID:-} ${ID_LIKE:-} " in
-        *" arch "*)
-            if command -v yay &>/dev/null; then
-                yay -R --noconfirm spacenavd 2>/dev/null || true
-            elif command -v paru &>/dev/null; then
-                paru -R --noconfirm spacenavd 2>/dev/null || true
-            fi
-            ;;
-        *" fedora "* | *" rhel "* | *" centos "*)
-            sudo dnf remove -y spacenavd 2>/dev/null || true
-            ;;
-        *" debian "* | *" ubuntu "*)
-            sudo apt-get remove -y spacenavd 2>/dev/null || true
-            ;;
-        *" opensuse "* | *" opensuse-tumbleweed "* | *" opensuse-leap "* | *" suse "* | *" sles "*)
-            sudo zypper --non-interactive remove spacenavd 2>/dev/null || true
-            ;;
-    esac
-    ok "spacenavd removed"
 fi
 
 echo ""
 echo -e "${BOLD}Uninstall complete.${NC}"
 echo "Note: libspnav was NOT removed (may be needed by Blender/FreeCAD)."
+for f in "$SPNAVRC_BACKUP".*; do
+    [[ -f "$f" ]] || continue
+    echo "Note: spnavrc backup kept: $f"
+done
 echo ""
