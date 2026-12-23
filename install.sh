@@ -121,7 +121,7 @@ case "$DISTRO_FAMILY" in
         # PySide6 availability:
         #   Debian 12 (bookworm):       not in apt (added in Debian 13)
         #   Ubuntu 24.04 LTS (noble):   not in apt (added in 24.10)
-        #   Newer releases:             apt package: python3-pyside6.qtwidgets
+        #   Newer releases:             in apt as python3-pyside6.qtwidgets
         if apt-cache show python3-pyside6.qtwidgets &>/dev/null; then
             OFFICIAL_PKGS+=(python3-pyside6.qtwidgets)
         else
