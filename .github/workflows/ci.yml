@@ -306,7 +306,8 @@ jobs:
             }
           '
 
-      # Without input every prompt counts as "no", so config and package stay.
+      # Without input every prompt counts as "no", so config and package stay (the
+      # package is only stubbed on Arch).
       - name: Run uninstaller without input
         run: |
           echo '# local change' >> /etc/spnavrc
@@ -316,6 +317,7 @@ jobs:
             bash ./uninstall.sh < /dev/null || { echo "uninstall.sh failed"; exit 1; }
             test -f ~/.config/spacemouse/config.json || { echo "config.json was removed"; exit 1; }
           '
+          [ "${{ matrix.name }}" = arch ] || command -v spacenavd || { echo "spacenavd was removed"; exit 1; }
 
       # "yes" answers every prompt, so config, venv and package are removed too.
       - name: Run uninstaller

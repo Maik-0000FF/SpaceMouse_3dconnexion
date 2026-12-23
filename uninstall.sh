@@ -26,24 +26,32 @@ ask() {
 
 # stop_service <label> <unit> [--user]
 #   systemd not running          info, skipped
-#   unit does not exist          info, nothing to do
+#   no unit file, not running    info, nothing to do
+#   no unit file, still running  stopped (e.g. package removed by hand before)
 #   stopped and disabled         ok
 #   systemctl fails, any reason  warning, its error stays visible
 stop_service() {
-    local label="$1" unit="$2" ctl=(sudo systemctl) failed=false
+    local label="$1" unit="$2" query=(systemctl) change=(sudo systemctl) failed=false
     if [[ "${3:-}" == --user ]]; then
-        ctl=(systemctl --user)
+        query+=(--user)
+        change=(systemctl --user)
     fi
     if ! $HAVE_SYSTEMD; then
         info "systemd is not running, skipped stopping $label"
         return
     fi
-    if [[ "$("${ctl[@]}" show -p LoadState --value "$unit" 2>/dev/null)" == not-found ]]; then
-        info "$unit does not exist, nothing to stop"
+    if [[ "$("${query[@]}" show -p LoadState --value "$unit" 2>/dev/null)" == not-found ]]; then
+        if ! "${query[@]}" is-active --quiet "$unit"; then
+            info "$unit does not exist, nothing to stop"
+        elif "${change[@]}" stop "$unit"; then
+            ok "$label stopped"
+        else
+            warn "Could not stop $label"
+        fi
         return
     fi
-    "${ctl[@]}" stop "$unit" || failed=true
-    "${ctl[@]}" disable "$unit" || failed=true
+    "${change[@]}" stop "$unit" || failed=true
+    "${change[@]}" disable "$unit" || failed=true
     if $failed; then
         warn "Could not stop and disable $label"
     else
