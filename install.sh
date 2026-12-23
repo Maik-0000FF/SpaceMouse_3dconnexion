@@ -62,14 +62,6 @@ if [[ "${XDG_CURRENT_DESKTOP:-}" != *"KDE"* ]]; then
     info "Auto profile switching uses the per-DE backend; see README for the feature matrix."
 fi
 
-# /run/systemd/system exists only when systemd is PID 1. Service and udev
-# management is skipped on hosts that aren't running systemd (containers,
-# custom inits) so install.sh can complete without spurious failures.
-HAVE_SYSTEMD=false
-if [[ -d /run/systemd/system ]]; then
-    HAVE_SYSTEMD=true
-fi
-
 # ── Distro-specific package definitions ───────────────────────────
 
 # Routes through DISTRO_FAMILY so the rest of the script is generic.

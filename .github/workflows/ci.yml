@@ -6,8 +6,8 @@ on:
   pull_request:
   workflow_dispatch:
   schedule:
-    # Mondays 08:00 UTC — surface upstream FreeCAD refactors that break the patcher.
-    # 08:00 UTC == 10:00 Europe/Berlin in CEST (Apr–Oct), 09:00 in CET (Nov–Mar).
+    # Mondays 08:00 UTC, to surface upstream FreeCAD refactors that break the patcher.
+    # 08:00 UTC == 10:00 Europe/Berlin in CEST (Apr to Oct), 09:00 in CET (Nov to Mar).
     - cron: '0 8 * * 1'
 
 jobs:
@@ -191,9 +191,9 @@ jobs:
   # install.sh detects the absence of systemd PID 1 itself and skips
   # service/udev management cleanly, so only the AUR helper is stubbed
   # (Arch needs spacenavd from the AUR, which would require a full makepkg
-  # build chain). Everything else — distro detection, package installation
+  # build chain). Everything else (distro detection, package installation
   # from official repos, the C build, the PySide6 pip-venv fallback on
-  # Debian 12 / Ubuntu 24.04 — runs for real.
+  # Debian 12 / Ubuntu 24.04) runs for real.
 
   installer-smoke:
     name: installer / ${{ matrix.name }}
@@ -246,7 +246,7 @@ jobs:
         if: matrix.name == 'arch'
         run: |
           # spacenavd lives in the AUR; for the smoke test we stub yay so
-          # install.sh's AUR branch returns success — package installation
+          # install.sh's AUR branch returns success. Package installation
           # is verified separately in the build job.
           cat > /usr/local/bin/yay <<'STUB'
           #!/bin/sh
@@ -306,10 +306,64 @@ jobs:
             }
           '
 
+      # Without input every prompt counts as "no", so config and package stay (the
+      # package is only stubbed on Arch).
+      - name: Run uninstaller without input
+        run: |
+          echo '# local change' >> /etc/spnavrc
+          cp /etc/spnavrc /tmp/spnavrc.expected
+          su tester -c '
+            cd "${{ github.workspace }}"
+            bash ./uninstall.sh < /dev/null || { echo "uninstall.sh failed"; exit 1; }
+            test -f ~/.config/spacemouse/config.json || { echo "config.json was removed"; exit 1; }
+          '
+          [ "${{ matrix.name }}" = arch ] || command -v spacenavd || { echo "spacenavd was removed"; exit 1; }
+
+      # "yes" answers every prompt, so config, venv and package are removed too.
+      - name: Run uninstaller
+        run: |
+          su tester -c '
+            cd "${{ github.workspace }}"
+            yes | bash ./uninstall.sh > /tmp/uninstall.log 2>&1
+          ' || { cat /tmp/uninstall.log; echo "uninstall.sh failed"; exit 1; }
+          cat /tmp/uninstall.log
+
+      - name: Verify files were removed
+        run: |
+          su tester -c '
+            for p in \
+              ~/.local/bin/spacemouse-desktop ~/.local/bin/spacemouse-test \
+              ~/.local/bin/spnav_example ~/.local/bin/spacemouse-config.py \
+              ~/.local/share/spacemouse ~/.local/share/spacemouse-venv \
+              ~/.config/spacemouse \
+              ~/.config/systemd/user/spacemouse-desktop.service \
+              ~/.config/systemd/user/spacemouse-config.service \
+              /etc/udev/rules.d/99-spacemouse.rules /etc/udev/rules.d/99-uinput.rules \
+              /etc/spnavrc; do
+              test ! -e "$p" || { echo "NOT REMOVED $p"; exit 1; }
+            done
+          '
+
+      - name: Verify the spnavrc backup
+        run: |
+          for f in /etc/spnavrc.backup.*; do
+            [ -f "$f" ] || continue
+            [ "$(cat "$f")" = "$(cat /tmp/spnavrc.expected)" ] && exit 0
+          done
+          echo "MISSING backup with the local change"
+          exit 1
+
+      # Arch only has a stubbed spacenavd package, see above.
+      - name: Verify spacenavd was removed
+        if: matrix.name != 'arch'
+        run: |
+          ! command -v spacenavd || { echo "spacenavd is still installed"; exit 1; }
+          grep -q 'spacenavd removed' /tmp/uninstall.log || { echo "MISSING success message"; exit 1; }
+
   # ─── Python unit tests ─────────────────────────────────────────────
   # The pytest suite covers FreeCADConfig (XML round-trip), BlenderConfig
   # (JSON round-trip + corruption recovery) and the WM-class profile
-  # matcher. None of it touches PySide6 — find_matching_profile lives in
+  # matcher. None of it touches PySide6: find_matching_profile lives in
   # its own module precisely so tests don't need a Qt install.
 
   python-tests:
