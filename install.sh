@@ -8,6 +8,9 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=scripts/common.sh
+. "$SCRIPT_DIR/scripts/common.sh"
+
 RED='\033[0;31m'
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
@@ -209,11 +212,11 @@ fi
 
 step "Configuring spacenavd"
 
-if [[ -f /etc/spnavrc ]]; then
-    sudo cp /etc/spnavrc "/etc/spnavrc.backup.$(date +%Y%m%d%H%M%S)"
-    warn "Existing /etc/spnavrc backed up"
+if [[ -f "$SPNAVRC" ]]; then
+    sudo cp "$SPNAVRC" "$(spnavrc_backup_name)"
+    warn "Existing $SPNAVRC backed up"
 fi
-sudo cp "$SCRIPT_DIR/config/spnavrc" /etc/spnavrc
+sudo cp "$SCRIPT_DIR/config/spnavrc" "$SPNAVRC"
 ok "spnavrc installed"
 
 # ── Start spacenavd ───────────────────────────────────────────────
@@ -456,7 +459,7 @@ echo "    spacemouse-test --led      LED test"
 echo ""
 echo "  Configuration:"
 echo "    ~/.config/spacemouse/config.json  (desktop daemon)"
-echo "    /etc/spnavrc                      (spacenavd)"
+echo "    $SPNAVRC                      (spacenavd)"
 echo ""
 echo "  Services:"
 echo "    sudo systemctl status spacenavd          (driver daemon)"

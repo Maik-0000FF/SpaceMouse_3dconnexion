@@ -4,7 +4,7 @@
 # clang-format, ruff and shfmt invocations separately.
 
 PY_SOURCES = .
-SHELL_SOURCES = install.sh uninstall.sh freecad/scripts/*.sh
+SHELL_SOURCES = install.sh uninstall.sh scripts/*.sh freecad/scripts/*.sh
 
 .PHONY: format format-check lint test help
 
