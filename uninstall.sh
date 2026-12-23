@@ -33,7 +33,7 @@ systemctl --user disable spacemouse-config.service 2>/dev/null || true
 rm -f "$HOME/.config/systemd/user/spacemouse-config.service"
 ok "Config GUI stopped and disabled"
 
-systemctl --user daemon-reload
+systemctl --user daemon-reload 2>/dev/null || true
 
 # ── Stop spacenavd ──────────────────────────────────────────────
 
