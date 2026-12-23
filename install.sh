@@ -41,15 +41,7 @@ fi
 # shellcheck disable=SC1091
 . /etc/os-release
 
-# Resolve distribution family. Check ID first, then ID_LIKE for derivatives
-# (Manjaro/EndeavourOS → arch, Linux Mint/Pop_OS → debian, etc.).
-DISTRO_FAMILY=""
-case " $ID ${ID_LIKE:-} " in
-    *" arch "*) DISTRO_FAMILY="arch" ;;
-    *" fedora "* | *" rhel "* | *" centos "*) DISTRO_FAMILY="fedora" ;;
-    *" debian "* | *" ubuntu "*) DISTRO_FAMILY="debian" ;;
-    *" opensuse "* | *" opensuse-tumbleweed "* | *" opensuse-leap "* | *" suse "* | *" sles "*) DISTRO_FAMILY="opensuse" ;;
-esac
+DISTRO_FAMILY="$(distro_family)"
 
 if [[ -z "$DISTRO_FAMILY" ]]; then
     fail "Unsupported distribution: $ID (ID_LIKE=${ID_LIKE:-})"
@@ -81,14 +73,6 @@ fi
 # ── Distro-specific package definitions ───────────────────────────
 
 # Helpers route through DISTRO_FAMILY so the rest of the script is generic.
-pkg_installed() {
-    case "$DISTRO_FAMILY" in
-        arch) pacman -Q "$1" &>/dev/null ;;
-        fedora | opensuse) rpm -q "$1" &>/dev/null ;;
-        debian) dpkg -s "$1" &>/dev/null ;;
-    esac
-}
-
 pkg_install() {
     case "$DISTRO_FAMILY" in
         arch) sudo pacman -S --needed --noconfirm "$@" ;;

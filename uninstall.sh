@@ -125,29 +125,29 @@ fi
 
 read -rp "Remove spacenavd package? [y/N] " ans
 if [[ "$ans" == [yY] ]]; then
-    if [[ -r /etc/os-release ]]; then
-        # shellcheck disable=SC1091
-        . /etc/os-release
+    DISTRO_FAMILY="$(distro_family)"
+    # State afterwards           Message
+    # unsupported distribution   warning, nothing done
+    # was not installed          info, nothing done
+    # package gone               removed
+    # still there, any reason    warning
+    if [[ -z "$DISTRO_FAMILY" ]]; then
+        warn "Unsupported distribution, remove spacenavd by hand"
+    elif ! pkg_installed spacenavd; then
+        info "spacenavd is not installed as a package"
+    else
+        case "$DISTRO_FAMILY" in
+            arch) sudo pacman -R --noconfirm spacenavd || true ;;
+            fedora) sudo dnf remove -y spacenavd || true ;;
+            debian) sudo apt-get remove -y spacenavd || true ;;
+            opensuse) sudo zypper --non-interactive remove spacenavd || true ;;
+        esac
+        if pkg_installed spacenavd; then
+            warn "Could not remove spacenavd"
+        else
+            ok "spacenavd removed"
+        fi
     fi
-    case " ${ID:-} ${ID_LIKE:-} " in
-        *" arch "*)
-            if command -v yay &>/dev/null; then
-                yay -R --noconfirm spacenavd 2>/dev/null || true
-            elif command -v paru &>/dev/null; then
-                paru -R --noconfirm spacenavd 2>/dev/null || true
-            fi
-            ;;
-        *" fedora "* | *" rhel "* | *" centos "*)
-            sudo dnf remove -y spacenavd 2>/dev/null || true
-            ;;
-        *" debian "* | *" ubuntu "*)
-            sudo apt-get remove -y spacenavd 2>/dev/null || true
-            ;;
-        *" opensuse "* | *" opensuse-tumbleweed "* | *" opensuse-leap "* | *" suse "* | *" sles "*)
-            sudo zypper --non-interactive remove spacenavd 2>/dev/null || true
-            ;;
-    esac
-    ok "spacenavd removed"
 fi
 
 echo ""
