@@ -9,6 +9,9 @@ YELLOW='\033[1;33m'
 BOLD='\033[1m'
 NC='\033[0m'
 
+SPNAVRC="/etc/spnavrc"
+SPNAVRC_BACKUP="$SPNAVRC.backup" # install.sh uses the same name and date format
+
 info() { echo -e "[INFO] $*"; }
 ok() { echo -e "${GREEN}[OK]${NC}   $*"; }
 warn() { echo -e "${YELLOW}[WARN]${NC} $*"; }
@@ -46,9 +49,14 @@ sudo rm -f /etc/udev/rules.d/99-uinput.rules
 sudo udevadm control --reload-rules 2>/dev/null || true
 ok "udev rules removed"
 
-if [[ -f /etc/spnavrc ]]; then
-    sudo rm -f /etc/spnavrc
-    ok "spnavrc removed"
+# Moved, not deleted: it may contain changes made after the installation.
+if [[ -f "$SPNAVRC" ]]; then
+    backup="$SPNAVRC_BACKUP.$(date +%Y%m%d%H%M%S)"
+    if sudo mv "$SPNAVRC" "$backup"; then
+        ok "spnavrc removed, backup: $backup"
+    else
+        warn "Could not back up $SPNAVRC, left in place"
+    fi
 fi
 
 # ── Remove user files ───────────────────────────────────────────
@@ -144,4 +152,8 @@ fi
 echo ""
 echo -e "${BOLD}Uninstall complete.${NC}"
 echo "Note: libspnav was NOT removed (may be needed by Blender/FreeCAD)."
+for f in "$SPNAVRC_BACKUP".*; do
+    [[ -f "$f" ]] || continue
+    echo "Note: spnavrc backup kept: $f"
+done
 echo ""
