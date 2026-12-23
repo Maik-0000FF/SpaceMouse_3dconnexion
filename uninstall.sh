@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# SpaceMouse Linux Control — uninstaller
+# SpaceMouse Linux Control: uninstaller
 #
 set -euo pipefail
 
@@ -8,6 +8,10 @@ GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 BOLD='\033[1m'
 NC='\033[0m'
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=scripts/common.sh
+. "$SCRIPT_DIR/scripts/common.sh"
 
 info() { echo -e "[INFO] $*"; }
 ok() { echo -e "${GREEN}[OK]${NC}   $*"; }
@@ -46,9 +50,14 @@ sudo rm -f /etc/udev/rules.d/99-uinput.rules
 sudo udevadm control --reload-rules 2>/dev/null || true
 ok "udev rules removed"
 
-if [[ -f /etc/spnavrc ]]; then
-    sudo rm -f /etc/spnavrc
-    ok "spnavrc removed"
+# Moved, not deleted: it may contain changes made after the installation.
+if [[ -f "$SPNAVRC" ]]; then
+    backup="$(spnavrc_backup_name)"
+    if sudo mv "$SPNAVRC" "$backup"; then
+        ok "spnavrc removed, backup: $backup"
+    else
+        warn "Could not back up $SPNAVRC, left in place"
+    fi
 fi
 
 # ── Remove user files ───────────────────────────────────────────
@@ -63,7 +72,7 @@ rm -f "$HOME/.local/share/spacemouse/blender_spacemouse_sync.py"
 rmdir "$HOME/.local/share/spacemouse" 2>/dev/null || true
 # Legacy package directory from older install layouts.
 rm -rf "$HOME/.local/bin/spacemouse_config"
-# Blender startup script — the GUI's "Install startup script" button copies
+# Blender startup script: the GUI's "Install startup script" button copies
 # blender_spacemouse_sync.py here, possibly across multiple Blender versions.
 for d in "$HOME"/.config/blender/*/scripts/startup; do
     [[ -d "$d" ]] || continue
@@ -144,4 +153,8 @@ fi
 echo ""
 echo -e "${BOLD}Uninstall complete.${NC}"
 echo "Note: libspnav was NOT removed (may be needed by Blender/FreeCAD)."
+for f in "$SPNAVRC_BACKUP".*; do
+    [[ -f "$f" ]] || continue
+    echo "Note: spnavrc backup kept: $f"
+done
 echo ""
