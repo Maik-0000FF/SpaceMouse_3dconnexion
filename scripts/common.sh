@@ -35,3 +35,8 @@ pkg_installed() {
         *) return 1 ;;
     esac
 }
+
+# /run/systemd/system exists only when systemd is PID 1, so not in containers
+# or with other init systems. Service management is skipped without it.
+# shellcheck disable=SC2034  # used by the scripts that source this file
+if [[ -d /run/systemd/system ]]; then HAVE_SYSTEMD=true; else HAVE_SYSTEMD=false; fi
