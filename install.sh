@@ -72,7 +72,7 @@ fi
 
 # ── Distro-specific package definitions ───────────────────────────
 
-# Helpers route through DISTRO_FAMILY so the rest of the script is generic.
+# Routes through DISTRO_FAMILY so the rest of the script is generic.
 pkg_install() {
     case "$DISTRO_FAMILY" in
         arch) sudo pacman -S --needed --noconfirm "$@" ;;

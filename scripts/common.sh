@@ -24,13 +24,14 @@ distro_family() {
     )
 }
 
-# pkg_installed <package>, needs DISTRO_FAMILY. On Debian, "dpkg -s" also
-# succeeds for removed packages with leftover config files, so ask for the state.
+# pkg_installed <package>, needs DISTRO_FAMILY. Debian prints one state per
+# architecture. Only config-files (removed, config left) and not-installed count
+# as gone, a half-removed package is still there.
 pkg_installed() {
     case "$DISTRO_FAMILY" in
         arch) pacman -Q "$1" &>/dev/null ;;
         fedora | opensuse) rpm -q "$1" &>/dev/null ;;
-        debian) [[ "$(dpkg-query -W -f='${db:Status-Status}' "$1" 2>/dev/null)" == installed ]] ;;
+        debian) dpkg-query -W -f='${db:Status-Status}\n' "$1" 2>/dev/null | grep -qvxE 'config-files|not-installed' ;;
         *) return 1 ;;
     esac
 }
